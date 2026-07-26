@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Virtual environments and local configuration
+.venv/
+.env
+
+# Build artifacts
+build/
+dist/
+
+# PlatformIO
+.pio/
+firmware/.pio/
+
+# Editors and macOS
+.idea/
+.vscode/
+.DS_Store
+

@@ -1,0 +1,26 @@
+"""Unit tests for application settings."""
+
+from pathlib import Path
+
+import pytest
+from evacuation_router.settings import Settings
+
+
+def test_settings_defaults(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Settings provide a complete configuration without a .env file."""
+
+    for variable_name in (
+        "EVAC_APPLICATION_NAME",
+        "EVAC_APPLICATION_VERSION",
+        "EVAC_OPERATING_MODE",
+        "EVAC_API_PREFIX",
+    ):
+        monkeypatch.delenv(variable_name, raising=False)
+    monkeypatch.chdir(tmp_path)
+
+    settings = Settings()
+
+    assert settings.application_name == "Dynamic Fire Evacuation Router"
+    assert settings.application_version == "0.1.0"
+    assert settings.operating_mode == "simulation"
+    assert settings.api_prefix == ""
