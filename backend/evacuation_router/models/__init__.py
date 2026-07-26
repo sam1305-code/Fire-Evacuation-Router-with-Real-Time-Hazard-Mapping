@@ -7,5 +7,22 @@ from evacuation_router.models.facility import (
     FacilityNode,
     NodeType,
 )
+from evacuation_router.models.hazard import HazardEvaluation, HazardLevel
+from evacuation_router.models.telemetry import (
+    CommunicationHealth,
+    SensorHealth,
+    TelemetryPayload,
+)
 
-__all__ = ["Coordinates", "CorridorEdge", "Facility", "FacilityNode", "NodeType"]
+__all__ = [
+    "CommunicationHealth",
+    "Coordinates",
+    "CorridorEdge",
+    "Facility",
+    "FacilityNode",
+    "HazardEvaluation",
+    "HazardLevel",
+    "NodeType",
+    "SensorHealth",
+    "TelemetryPayload",
+]

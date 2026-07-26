@@ -1,12 +1,12 @@
 # Dynamic Fire Evacuation Router with Real-Time Hazard Mapping
 
-This project is a software-first engineering prototype intended to explore how an indoor facility could combine real-time sensor information with dynamic evacuation guidance. The repository currently provides the project foundation and a configurable, validated facility graph.
+This project is a software-first engineering prototype intended to explore how an indoor facility could combine real-time sensor information with dynamic evacuation guidance. The repository currently provides a configurable facility graph and an explainable, continuous sensor-fusion subsystem.
 
 ## Current status
 
-**Milestone 2 — Configurable facility graph modelling and validation: implemented.**
+**Milestone 3 — Telemetry validation, freshness, confidence, and continuous hazard scoring: implemented.**
 
-The service loads a facility from JSON, validates its fields and graph semantics, exposes deterministic graph lookup helpers, and publishes the loaded facility through a read-only API. Hazard scoring, A* routing, telemetry ingestion, sensor simulation, the SVG dashboard, firmware behavior, ESP-NOW communication, and hardware integration are planned for later milestones and are not implemented.
+The service loads validated facility and hazard configuration from JSON. It can validate and evaluate one telemetry payload through a stateless API, producing normalized signals, nonlinear physical hazard, confidence, uncertainty, effective hazard, severity, and an explanation. A* routing, persistent telemetry ingestion, WebSockets, sensor simulation, the SVG dashboard, firmware behavior, ESP-NOW communication, and hardware integration remain planned and are not implemented.
 
 ## Architecture overview
 
@@ -21,7 +21,7 @@ The intended architecture maintains strict boundaries between:
 - a browser-based SVG dashboard; and
 - ESP32 firmware.
 
-Facility JSON is parsed into immutable Pydantic domain models. Graph-level semantic validation is kept separate from parsing, and a read-only graph helper provides indexed node, edge, adjacency, exit, coordinate, occupancy, and closure access. FastAPI endpoints remain thin adapters over application state.
+Facility and telemetry data use immutable Pydantic domain models. Focused core modules own normalization, freshness, confidence, hazard scoring, and small last-known-good transitions. API endpoints remain thin adapters and do not persist telemetry or calculate routes.
 
 ## Technology stack
 
@@ -53,6 +53,12 @@ make run
 ```
 
 Startup fails with a clear configuration error if the file is missing, malformed, structurally invalid, or semantically invalid.
+
+Hazard parameters are loaded from `configs/hazard_defaults.json`. Select another validated configuration with:
+
+```bash
+export EVAC_HAZARD_CONFIG_PATH="configs/custom_hazard.json"
+```
 
 ## Run the API
 
@@ -90,6 +96,37 @@ curl http://127.0.0.1:8000/api/facility
 ```
 
 The response contains the validated `id`, `name`, optional `version`, ordered `nodes`, ordered `edges`, and ordered `exits` from the active facility configuration.
+
+### Hazard evaluation endpoint
+
+`POST /api/hazard/evaluate` evaluates one payload without storing it:
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/hazard/evaluate \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "node_id": "room-a",
+    "sequence_number": 1,
+    "device_uptime_ms": 1000,
+    "observed_at": "2026-07-26T12:00:00+05:30",
+    "temperature_c": 25.0,
+    "smoke_ppm": 5.0,
+    "flame_intensity": 0.0,
+    "occupancy": 10,
+    "sensor_health": "HEALTHY",
+    "communication_health": "ONLINE"
+  }'
+```
+
+Telemetry fields include node identity, sequence and uptime counters, a timezone-aware observation time, optional temperature/smoke/flame readings, occupancy, sensor health, and communication health. The endpoint validates node existence and occupancy against the loaded facility.
+
+## Hazard scoring overview
+
+Available sensor values are linearly normalized to `[0, 1]`, raised to configurable nonlinear exponents, and multiplied by primary weights that sum to one. Pairwise signal products add limited combined-signal reinforcement. This creates a continuous physical hazard rather than a binary threshold decision.
+
+Confidence is the product of sensor health, communication health, freshness, completeness, and validity factors. Effective hazard adds the strongest applicable uncertainty penalty to physical hazard and clamps the result to `[0, 1]`. Expired, very low-confidence, or entirely missing physical data is classified `UNKNOWN`, never `SAFE`.
+
+See `docs/hazard-model.md` for formulas and defaults and `docs/telemetry.md` for the complete payload contract.
 
 ## Facility graph
 
@@ -132,10 +169,10 @@ make verify
 .
 ├── backend/evacuation_router/  # FastAPI package and architecture boundaries
 │   ├── api/                    # HTTP and future WebSocket adapters
-│   ├── core/                   # Future domain algorithms
+│   ├── core/                   # Facility and hazard domain calculations
 │   ├── models/                 # Typed domain and API models
 │   └── services/               # Future application orchestration
-├── configs/                    # Facility JSON schema and sample layout
+├── configs/                    # Facility and hazard configuration
 ├── dashboard/                  # Future vanilla web dashboard
 ├── docs/                       # Facility and future system documentation
 ├── firmware/                   # Future PlatformIO ESP32 project
