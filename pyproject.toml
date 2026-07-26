@@ -10,14 +10,15 @@ readme = "README.md"
 requires-python = ">=3.12,<4.0"
 dependencies = [
     "fastapi>=0.115,<1.0",
+    "httpx>=0.28,<1.0",
     "pydantic>=2.10,<3.0",
     "pydantic-settings>=2.7,<3.0",
     "uvicorn>=0.34,<1.0",
+    "websockets>=14,<16",
 ]
 
 [project.optional-dependencies]
 dev = [
-    "httpx>=0.28,<1.0",
     "mypy>=1.14,<2.0",
     "pytest>=8.3,<9.0",
     "pytest-asyncio>=0.25,<1.0",
@@ -25,10 +26,15 @@ dev = [
 ]
 
 [tool.setuptools]
-package-dir = { "" = "backend" }
-
-[tool.setuptools.packages.find]
-where = ["backend"]
+package-dir = { evacuation_router = "backend/evacuation_router", simulator = "simulator" }
+packages = [
+    "evacuation_router",
+    "evacuation_router.api",
+    "evacuation_router.core",
+    "evacuation_router.models",
+    "evacuation_router.services",
+    "simulator",
+]
 
 [tool.pytest.ini_options]
 addopts = "-ra --strict-config --strict-markers"
@@ -46,4 +52,3 @@ select = ["E", "F", "I", "N", "UP", "B", "SIM", "RUF"]
 python_version = "3.12"
 strict = true
 files = ["backend", "tests"]
-

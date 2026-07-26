@@ -1,12 +1,12 @@
 # Dynamic Fire Evacuation Router with Real-Time Hazard Mapping
 
-This project is a software-first engineering prototype intended to explore how an indoor facility could combine real-time sensor information with dynamic evacuation guidance. The repository currently provides a configurable facility graph, continuous sensor fusion, manual A* routing, and authoritative process-local real-time state.
+This project is a software-first engineering prototype intended to explore how an indoor facility could combine real-time sensor information with dynamic evacuation guidance. The repository currently provides a configurable facility graph, continuous sensor fusion, manual A* routing, authoritative process-local real-time state, and deterministic multi-node simulation.
 
 ## Current status
 
-**Milestone 5 — Real-time state and WebSocket distribution: implemented.**
+**Milestone 6 — Deterministic fire and occupancy simulator: implemented.**
 
-The service loads facility, hazard, and routing configuration from JSON. It atomically accepts telemetry, evaluates hazards, recomputes stored routes with the manual A* implementation, records material route changes, refreshes stale data, and broadcasts complete snapshots. Sensor simulation, the SVG dashboard, firmware behavior, ESP-NOW communication, and hardware integration remain planned and are not implemented.
+The service loads facility, hazard, and routing configuration from JSON. It atomically accepts telemetry, evaluates hazards, recomputes stored routes with the manual A* implementation, records material route changes, refreshes stale data, and broadcasts complete snapshots. The simulator discovers the facility and drives these public APIs using seeded normal, hazard, occupancy, and failure scenarios. The SVG dashboard, firmware behavior, ESP-NOW communication, and hardware integration remain planned and are not implemented.
 
 ## Architecture overview
 
@@ -29,6 +29,7 @@ Facility, telemetry, hazard, routing, and snapshot data use immutable Pydantic m
 - FastAPI, Pydantic, pydantic-settings, and Uvicorn
 - pytest and pytest-asyncio
 - Ruff and mypy
+- HTTPX for public simulator-to-backend transport
 - Planned: vanilla HTML, CSS, JavaScript, and SVG
 - Planned: PlatformIO with Arduino C++ for ESP32
 
@@ -71,6 +72,20 @@ make run
 ```
 
 The API is available at `http://127.0.0.1:8000` by default.
+
+## Run the simulator
+
+With the API running in one terminal, use another activated terminal:
+
+```bash
+python -m simulator.cli list
+python -m simulator.cli run smouldering --seed 42
+```
+
+Runs are continuous until interrupted unless `--ticks` is supplied. Tick timing can
+be configured with `--tick-rate` and `--speed` (`1`, `2`, `5`, or `10`). Separate
+commands support `pause`, `resume`, and `reset`. See `docs/simulator.md` for scenario
+definitions, determinism boundaries, and the complete CLI.
 
 ### Health endpoint
 
@@ -226,7 +241,7 @@ make verify
 ├── docs/                       # Facility and future system documentation
 ├── firmware/                   # Future PlatformIO ESP32 project
 ├── scripts/                    # Future project scripts
-├── simulator/                  # Future Python sensor simulator
+├── simulator/                  # Deterministic public-API sensor simulator
 └── tests/
     ├── benchmarks/             # Future performance benchmarks
     ├── integration/            # API integration tests

@@ -11,6 +11,8 @@ htmlcov/
 # Virtual environments and local configuration
 .venv/
 .env
+.simulator-control.json
+.simulator-control.tmp
 
 # Build artifacts
 build/
@@ -24,4 +26,3 @@ firmware/.pio/
 .idea/
 .vscode/
 .DS_Store
-
