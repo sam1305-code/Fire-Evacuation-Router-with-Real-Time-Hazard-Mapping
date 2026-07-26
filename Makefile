@@ -1,6 +1,8 @@
 PYTHON ?= python
+PLATFORMIO_CORE_DIR ?= $(CURDIR)/.platformio
+export PLATFORMIO_CORE_DIR
 
-.PHONY: install run test lint format typecheck verify frontend-install frontend-dev frontend-build frontend-test frontend-lint frontend-typecheck verify-all
+.PHONY: install run test lint format typecheck verify frontend-install frontend-dev frontend-build frontend-test frontend-lint frontend-typecheck firmware-build firmware-test verify-all
 
 install:
 	$(PYTHON) -m pip install -e '.[dev]'
@@ -43,6 +45,12 @@ frontend-lint:
 
 frontend-typecheck:
 	npm --prefix frontend run typecheck
+
+firmware-build:
+	platformio run --project-dir firmware
+
+firmware-test:
+	platformio test --project-dir firmware -e native
 
 verify-all: verify
 	npm --prefix frontend run format:check

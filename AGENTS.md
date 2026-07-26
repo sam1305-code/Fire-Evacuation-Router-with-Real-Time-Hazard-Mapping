@@ -106,7 +106,9 @@ backend-only commands intentionally do not require Node.js.
 ```bash
 python -m pip install platformio
 platformio run --project-dir firmware
-platformio test --project-dir firmware
+platformio test --project-dir firmware -e native
+make firmware-build
+make firmware-test
 ```
 
 Do not report a firmware task as hardware-tested when only these build or test commands were run.

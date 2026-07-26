@@ -16,6 +16,9 @@ htmlcov/
 frontend/node_modules/
 frontend/dist/
 frontend/coverage/
+firmware/.pio/
+firmware/include/config.local.h
+.platformio/
 
 # Build artifacts
 build/

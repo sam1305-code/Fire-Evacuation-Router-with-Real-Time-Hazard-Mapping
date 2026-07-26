@@ -1,12 +1,12 @@
 # Dynamic Fire Evacuation Router with Real-Time Hazard Mapping
 
-This project is a software-first engineering prototype intended to explore how an indoor facility could combine real-time sensor information with dynamic evacuation guidance. The repository currently provides a configurable facility graph, continuous sensor fusion, manual A* routing, authoritative process-local real-time state, deterministic multi-node simulation, and a live engineering dashboard.
+This project is a software-first engineering prototype intended to explore how an indoor facility could combine real-time sensor information with dynamic evacuation guidance. The repository currently provides a configurable facility graph, continuous sensor fusion, manual A* routing, authoritative process-local real-time state, deterministic multi-node simulation, a live engineering dashboard, and ESP32-compatible prototype sensor-node firmware.
 
 ## Current status
 
-**Milestone 7 — Real-time facility and evacuation dashboard: implemented.**
+**Milestone 8 — ESP32-compatible sensor-node firmware: implemented and software-validated.**
 
-The service loads facility, hazard, and routing configuration from JSON. It atomically accepts telemetry, evaluates hazards, recomputes stored routes with the manual A* implementation, records material route changes, refreshes stale data, and broadcasts complete snapshots. The simulator discovers the facility and drives these public APIs using seeded scenarios. The React/TypeScript dashboard renders the authoritative facility, hazards, routes, warnings, history, and live updates with a hand-built SVG. Firmware behavior, ESP-NOW communication, and hardware integration remain planned and are not implemented.
+The service loads facility, hazard, and routing configuration from JSON. It atomically accepts telemetry, evaluates hazards, recomputes stored routes with the manual A* implementation, records material route changes, refreshes stale data, and broadcasts complete snapshots. The simulator discovers the facility and drives these public APIs using seeded scenarios. The React/TypeScript dashboard renders authoritative state with a hand-built SVG. The PlatformIO firmware supplies deterministic mock and configurable real-sensor modes through the public HTTP telemetry contract. Firmware validation is limited to compilation, host tests, and mock payload integration; no physical hardware testing is claimed.
 
 ## Architecture overview
 
@@ -32,7 +32,7 @@ Facility, telemetry, hazard, routing, and snapshot data use immutable Pydantic m
 - HTTPX for public simulator-to-backend transport
 - React, strict TypeScript, Vite, native WebSockets, and SVG
 - Vitest and Testing Library
-- Planned: PlatformIO with Arduino C++ for ESP32
+- PlatformIO, Arduino C++17, and ESP32
 
 ## macOS setup
 
@@ -96,6 +96,30 @@ WebSocket proxy.
 
 See `docs/dashboard.md` for architecture and `docs/demo.md` for a concise interview
 demonstration.
+
+## Build the firmware
+
+Install PlatformIO in the active Python environment, then build the checked-in mock
+configuration and run portable host tests:
+
+```bash
+python -m pip install platformio
+make firmware-build
+make firmware-test
+```
+
+Mock mode needs no ESP32, sensor, or credentials. Its deterministic profiles cover
+safe readings, rising smoke, rising temperature, flame appearance, sensor failure,
+and recovery. For a real-sensor prototype, copy
+`firmware/include/config.example.h` to the ignored
+`firmware/include/config.local.h`, review wiring and voltage levels, enter local
+network settings, and set `FIRMWARE_MOCK_MODE` to `0`.
+
+The reference hardware is an ESP32 development board with optional DHT22, MQ-2,
+digital flame input, LED, and disabled-by-default buzzer. These are demonstration
+components, not certified fire detectors. See `docs/firmware.md` for the complete
+architecture and setup and `docs/hardware-bom.md` for the prototype bill of
+materials.
 
 ### Dashboard screenshots
 
@@ -263,6 +287,14 @@ make frontend-build
 make verify-all
 ```
 
+Firmware checks are intentionally separate so ordinary backend/frontend validation
+does not require PlatformIO:
+
+```bash
+make firmware-build
+make firmware-test
+```
+
 `make format` applies formatting. `make verify` checks formatting without changing files, then runs linting, type checking, and tests.
 
 ## Repository structure
@@ -277,7 +309,7 @@ make verify-all
 ├── configs/                    # Facility and hazard configuration
 ├── frontend/                   # React/TypeScript/Vite dashboard
 ├── docs/                       # Architecture and demonstration guides
-├── firmware/                   # Future PlatformIO ESP32 project
+├── firmware/                   # PlatformIO ESP32 sensor-node firmware
 ├── scripts/                    # Future project scripts
 ├── simulator/                  # Deterministic public-API sensor simulator
 └── tests/
@@ -290,4 +322,7 @@ make verify-all
 
 This repository is an engineering prototype, not a certified life-safety system. It must not be used as the sole basis for evacuation decisions or deployed without professional fire-safety engineering, independent validation, regulatory review, and appropriate certification.
 
-No physical hardware testing is claimed. Current validation is limited to the software checks explicitly reported by the project.
+No physical hardware testing is claimed. Firmware validation is limited to the
+software build, native tests, and mock-generated HTTP payload checks explicitly
+reported by the project; ESP32 upload, sensors, Wi-Fi, NTP, indicators, and real
+fire behavior have not been physically verified.
