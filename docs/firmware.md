@@ -169,6 +169,42 @@ clock, validation, and timeout failures. A 422 response is not transient; inspec
 the backend detail rather than increasing retries. HTTPS requires a deliberate TLS
 trust configuration before deployment and is not claimed validated here.
 
+## Firmware size audit
+
+The 2026-07-26 `esp32dev` release build initially occupied 1,145,417 of 1,310,720
+application bytes (87.4%). Linker-symbol inspection showed that the telemetry
+serializer's C++ formatted streams pulled in otherwise unused locale, wide-character,
+iostream, and formatting routines. Replacing only that serializer formatting with
+bounded `snprintf` calls preserved its byte-for-byte tested JSON output and reduced
+the build to 934,253 bytes (71.3%), a reduction of 211,164 bytes. RAM also decreased
+from 51,900 to 47,508 bytes.
+
+The resulting ELF sections and largest remaining contributor groups are:
+
+| Contributor | Measured evidence | Why retained |
+|---|---:|---|
+| Flash executable code | `.flash.text`: 668,983 bytes | ESP32 Arduino runtime, Wi-Fi, TCP/IP, HTTP, TLS, sensor adapters, and application logic. |
+| Flash constants | `.flash.rodata`: 152,008 bytes | Protocol tables, radio/runtime constants, diagnostics, and application constants. |
+| IRAM executable code | `.iram0.text`: 86,183 bytes | Timing-sensitive ESP32, Wi-Fi, interrupt, and runtime routines. |
+| Wi-Fi and lwIP | Large linked symbols include TCP receive/input, WPA/EAPOL, station beacon parsing, and station state management | Required for the default public HTTP telemetry path. |
+| TLS and cryptography | Large linked symbols include mbedTLS handshakes, X.509 parsing, SHA-1/SHA-256/SHA-512, and cipher-suite tables | Retained because HTTP/HTTPS selection is configurable; removing it would remove requested behavior. |
+| C/C++ formatted output | Remaining `printf`/`dtoa` routines are among the largest individual symbols | Required by Arduino diagnostics and bounded deterministic float formatting; further replacement would broaden risk for limited benefit. |
+
+The `.elf` file is much larger than device flash usage because it contains debug and
+linker metadata. PlatformIO's reported application usage and generated `.bin` are
+the relevant deployment measurements. No additional libraries were removed because
+Wi-Fi, HTTP, configurable HTTPS, DHT22 support, and diagnostics are intentional
+Milestone 8 behavior.
+
+## Repository path audit
+
+Tracked and unignored source, configuration, documentation, tests, reports, links,
+and screenshot string metadata are checked for user-specific macOS, Linux, and file
+URI home-directory prefixes. The Milestone 8 final audit found none. Local virtual
+environments, PlatformIO caches, firmware build maps,
+and frontend build outputs are ignored generated artifacts; toolchains may record
+machine-local paths inside those disposable files, and they are not committed.
+
 ## Safety limitations
 
 The DHT22, MQ-2, and flame modules are low-cost demonstration components. This

@@ -1,44 +1,50 @@
 #include "telemetry_types.h"
 
 #include <cmath>
-#include <iomanip>
-#include <sstream>
+#include <cstdio>
 #include <stdexcept>
 
 namespace {
 std::string escapeJson(const std::string& value) {
-  std::ostringstream output;
+  std::string output;
+  output.reserve(value.size());
   for (const char character : value) {
     switch (character) {
-      case '\"': output << "\\\""; break;
-      case '\\': output << "\\\\"; break;
-      case '\b': output << "\\b"; break;
-      case '\f': output << "\\f"; break;
-      case '\n': output << "\\n"; break;
-      case '\r': output << "\\r"; break;
-      case '\t': output << "\\t"; break;
+      case '\"': output += "\\\""; break;
+      case '\\': output += "\\\\"; break;
+      case '\b': output += "\\b"; break;
+      case '\f': output += "\\f"; break;
+      case '\n': output += "\\n"; break;
+      case '\r': output += "\\r"; break;
+      case '\t': output += "\\t"; break;
       default:
         if (static_cast<unsigned char>(character) < 0x20U) {
-          output << "\\u" << std::hex << std::setw(4) << std::setfill('0')
-                 << static_cast<int>(static_cast<unsigned char>(character));
+          char escaped[7];
+          snprintf(escaped, sizeof(escaped), "\\u%04x",
+                   static_cast<unsigned char>(character));
+          output += escaped;
         } else {
-          output << character;
+          output += character;
         }
     }
   }
-  return output.str();
+  return output;
 }
 
-void appendReading(std::ostringstream& output,
-                   const std::optional<float>& reading) {
+void appendReading(std::string& output, const std::optional<float>& reading) {
   if (!reading.has_value()) {
-    output << "null";
+    output += "null";
     return;
   }
   if (!std::isfinite(*reading)) {
     throw std::invalid_argument("telemetry readings must be finite");
   }
-  output << std::fixed << std::setprecision(3) << *reading;
+  char formatted[32];
+  const int length = snprintf(formatted, sizeof(formatted), "%.3f", *reading);
+  if (length <= 0 || static_cast<size_t>(length) >= sizeof(formatted)) {
+    throw std::invalid_argument("telemetry reading cannot be formatted");
+  }
+  output += formatted;
 }
 }  // namespace
 
@@ -78,21 +84,38 @@ std::string serializeTelemetry(const TelemetryPacket& packet) {
       !isFiniteReading(packet.flameIntensity)) {
     throw std::invalid_argument("invalid telemetry packet");
   }
-  std::ostringstream output;
-  output << "{\"node_id\":\"" << escapeJson(packet.nodeId)
-         << "\",\"sequence_number\":" << packet.sequenceNumber
-         << ",\"device_uptime_ms\":" << packet.deviceUptimeMs
-         << ",\"observed_at\":\"" << escapeJson(packet.observedAt)
-         << "\",\"temperature_c\":";
+  char integers[96];
+  const int integerLength =
+      snprintf(integers, sizeof(integers),
+               "\",\"sequence_number\":%llu,\"device_uptime_ms\":%llu,",
+               static_cast<unsigned long long>(packet.sequenceNumber),
+               static_cast<unsigned long long>(packet.deviceUptimeMs));
+  if (integerLength <= 0 ||
+      static_cast<size_t>(integerLength) >= sizeof(integers)) {
+    throw std::invalid_argument("telemetry counters cannot be formatted");
+  }
+  std::string output = "{\"node_id\":\"";
+  output.reserve(320);
+  output += escapeJson(packet.nodeId);
+  output += integers;
+  output += "\"observed_at\":\"";
+  output += escapeJson(packet.observedAt);
+  output += "\",\"temperature_c\":";
   appendReading(output, packet.temperatureC);
-  output << ",\"smoke_ppm\":";
+  output += ",\"smoke_ppm\":";
   appendReading(output, packet.smokePpm);
-  output << ",\"flame_intensity\":";
+  output += ",\"flame_intensity\":";
   appendReading(output, packet.flameIntensity);
-  output << ",\"occupancy\":" << packet.occupancy
-         << ",\"sensor_health\":\"" << toString(packet.sensorHealth)
-         << "\",\"communication_health\":\""
-         << toString(packet.communicationHealth) << "\"}";
-  return output.str();
+  char suffix[160];
+  const int suffixLength = snprintf(
+      suffix, sizeof(suffix),
+      ",\"occupancy\":%lu,\"sensor_health\":\"%s\","
+      "\"communication_health\":\"%s\"}",
+      static_cast<unsigned long>(packet.occupancy),
+      toString(packet.sensorHealth), toString(packet.communicationHealth));
+  if (suffixLength <= 0 || static_cast<size_t>(suffixLength) >= sizeof(suffix)) {
+    throw std::invalid_argument("telemetry suffix cannot be formatted");
+  }
+  output += suffix;
+  return output;
 }
-

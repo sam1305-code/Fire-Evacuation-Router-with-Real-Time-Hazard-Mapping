@@ -119,7 +119,9 @@ The reference hardware is an ESP32 development board with optional DHT22, MQ-2,
 digital flame input, LED, and disabled-by-default buzzer. These are demonstration
 components, not certified fire detectors. See `docs/firmware.md` for the complete
 architecture and setup and `docs/hardware-bom.md` for the prototype bill of
-materials.
+materials. The final size audit reduced the release build from 87.4% to 71.3% flash
+usage without changing the telemetry contract or runtime behavior; the audit and
+remaining contributors are documented in `docs/firmware.md`.
 
 ### Dashboard screenshots
 
