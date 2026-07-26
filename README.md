@@ -1,12 +1,12 @@
 # Dynamic Fire Evacuation Router with Real-Time Hazard Mapping
 
-This project is a software-first engineering prototype intended to explore how an indoor facility could combine real-time sensor information with dynamic evacuation guidance. The repository currently provides a configurable facility graph, continuous sensor fusion, manual A* routing, authoritative process-local real-time state, and deterministic multi-node simulation.
+This project is a software-first engineering prototype intended to explore how an indoor facility could combine real-time sensor information with dynamic evacuation guidance. The repository currently provides a configurable facility graph, continuous sensor fusion, manual A* routing, authoritative process-local real-time state, deterministic multi-node simulation, and a live engineering dashboard.
 
 ## Current status
 
-**Milestone 6 — Deterministic fire and occupancy simulator: implemented.**
+**Milestone 7 — Real-time facility and evacuation dashboard: implemented.**
 
-The service loads facility, hazard, and routing configuration from JSON. It atomically accepts telemetry, evaluates hazards, recomputes stored routes with the manual A* implementation, records material route changes, refreshes stale data, and broadcasts complete snapshots. The simulator discovers the facility and drives these public APIs using seeded normal, hazard, occupancy, and failure scenarios. The SVG dashboard, firmware behavior, ESP-NOW communication, and hardware integration remain planned and are not implemented.
+The service loads facility, hazard, and routing configuration from JSON. It atomically accepts telemetry, evaluates hazards, recomputes stored routes with the manual A* implementation, records material route changes, refreshes stale data, and broadcasts complete snapshots. The simulator discovers the facility and drives these public APIs using seeded scenarios. The React/TypeScript dashboard renders the authoritative facility, hazards, routes, warnings, history, and live updates with a hand-built SVG. Firmware behavior, ESP-NOW communication, and hardware integration remain planned and are not implemented.
 
 ## Architecture overview
 
@@ -30,7 +30,8 @@ Facility, telemetry, hazard, routing, and snapshot data use immutable Pydantic m
 - pytest and pytest-asyncio
 - Ruff and mypy
 - HTTPX for public simulator-to-backend transport
-- Planned: vanilla HTML, CSS, JavaScript, and SVG
+- React, strict TypeScript, Vite, native WebSockets, and SVG
+- Vitest and Testing Library
 - Planned: PlatformIO with Arduino C++ for ESP32
 
 ## macOS setup
@@ -72,6 +73,33 @@ make run
 ```
 
 The API is available at `http://127.0.0.1:8000` by default.
+
+## Run the dashboard
+
+Install frontend dependencies once:
+
+```bash
+make frontend-install
+```
+
+Keep `make run` active, then start Vite in another terminal:
+
+```bash
+make frontend-dev
+```
+
+Open `http://127.0.0.1:5173`. The dashboard shows live connection and system mode,
+facility floors and topology, hazard/freshness states, stored routes and edge costs,
+node telemetry, warnings, route history, and simulator activity. `VITE_BACKEND_URL`
+may specify a different backend origin; an empty value uses Vite's local API and
+WebSocket proxy.
+
+See `docs/dashboard.md` for architecture and `docs/demo.md` for a concise interview
+demonstration.
+
+### Dashboard screenshots
+
+The verified desktop dashboard screenshot is stored at `docs/dashboard-live.png`.
 
 ## Run the simulator
 
@@ -225,6 +253,16 @@ Run all non-mutating verification checks:
 make verify
 ```
 
+Frontend and combined checks:
+
+```bash
+make frontend-lint
+make frontend-typecheck
+make frontend-test
+make frontend-build
+make verify-all
+```
+
 `make format` applies formatting. `make verify` checks formatting without changing files, then runs linting, type checking, and tests.
 
 ## Repository structure
@@ -232,13 +270,13 @@ make verify
 ```text
 .
 ├── backend/evacuation_router/  # FastAPI package and architecture boundaries
-│   ├── api/                    # HTTP and future WebSocket adapters
+│   ├── api/                    # HTTP and WebSocket adapters
 │   ├── core/                   # Facility and hazard domain calculations
 │   ├── models/                 # Typed domain and API models
-│   └── services/               # Future application orchestration
+│   └── services/               # Application orchestration
 ├── configs/                    # Facility and hazard configuration
-├── dashboard/                  # Future vanilla web dashboard
-├── docs/                       # Facility and future system documentation
+├── frontend/                   # React/TypeScript/Vite dashboard
+├── docs/                       # Architecture and demonstration guides
 ├── firmware/                   # Future PlatformIO ESP32 project
 ├── scripts/                    # Future project scripts
 ├── simulator/                  # Deterministic public-API sensor simulator

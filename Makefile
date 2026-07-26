@@ -1,6 +1,6 @@
 PYTHON ?= python
 
-.PHONY: install run test lint format typecheck verify
+.PHONY: install run test lint format typecheck verify frontend-install frontend-dev frontend-build frontend-test frontend-lint frontend-typecheck verify-all
 
 install:
 	$(PYTHON) -m pip install -e '.[dev]'
@@ -26,3 +26,27 @@ verify:
 	$(PYTHON) -m mypy
 	$(PYTHON) -m pytest
 
+frontend-install:
+	npm --prefix frontend install
+
+frontend-dev:
+	npm --prefix frontend run dev
+
+frontend-build:
+	npm --prefix frontend run build
+
+frontend-test:
+	npm --prefix frontend run test
+
+frontend-lint:
+	npm --prefix frontend run lint
+
+frontend-typecheck:
+	npm --prefix frontend run typecheck
+
+verify-all: verify
+	npm --prefix frontend run format:check
+	npm --prefix frontend run lint
+	npm --prefix frontend run typecheck
+	npm --prefix frontend run test
+	npm --prefix frontend run build

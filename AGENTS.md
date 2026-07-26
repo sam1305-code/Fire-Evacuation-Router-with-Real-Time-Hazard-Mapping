@@ -86,6 +86,21 @@ python -m pytest tests/unit/test_routing.py
 python -m pytest -k hazard
 ```
 
+### Frontend
+
+```bash
+npm --prefix frontend install
+npm --prefix frontend run dev
+npm --prefix frontend run format:check
+npm --prefix frontend run lint
+npm --prefix frontend run typecheck
+npm --prefix frontend run test
+npm --prefix frontend run build
+```
+
+Run backend and frontend verification together with `make verify-all`. Existing
+backend-only commands intentionally do not require Node.js.
+
 ### Firmware
 
 ```bash
