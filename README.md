@@ -1,12 +1,12 @@
 # Dynamic Fire Evacuation Router with Real-Time Hazard Mapping
 
-This project is a software-first engineering prototype intended to explore how an indoor facility could combine real-time sensor information with dynamic evacuation guidance. The repository currently provides a configurable facility graph and an explainable, continuous sensor-fusion subsystem.
+This project is a software-first engineering prototype intended to explore how an indoor facility could combine real-time sensor information with dynamic evacuation guidance. The repository currently provides a configurable facility graph, continuous sensor fusion, and stateless safest-exit routing.
 
 ## Current status
 
-**Milestone 3 — Telemetry validation, freshness, confidence, and continuous hazard scoring: implemented.**
+**Milestone 4 — Dynamic safest-exit routing with custom A*: implemented.**
 
-The service loads validated facility and hazard configuration from JSON. It can validate and evaluate one telemetry payload through a stateless API, producing normalized signals, nonlinear physical hazard, confidence, uncertainty, effective hazard, severity, and an explanation. A* routing, persistent telemetry ingestion, WebSockets, sensor simulation, the SVG dashboard, firmware behavior, ESP-NOW communication, and hardware integration remain planned and are not implemented.
+The service loads facility, hazard, and routing configuration from JSON. It can evaluate telemetry and calculate the lowest total risk-adjusted route across all exits using a manual A* implementation. Global telemetry state, WebSockets, sensor simulation, the SVG dashboard, firmware behavior, ESP-NOW communication, and hardware integration remain planned and are not implemented.
 
 ## Architecture overview
 
@@ -21,7 +21,7 @@ The intended architecture maintains strict boundaries between:
 - a browser-based SVG dashboard; and
 - ESP32 firmware.
 
-Facility and telemetry data use immutable Pydantic domain models. Focused core modules own normalization, freshness, confidence, hazard scoring, and small last-known-good transitions. API endpoints remain thin adapters and do not persist telemetry or calculate routes.
+Facility, telemetry, hazard, and routing data use immutable Pydantic models. Focused core modules own normalization, freshness, confidence, edge costs, hysteresis, and A*. API endpoints remain thin stateless adapters and do not persist telemetry or routes.
 
 ## Technology stack
 
@@ -59,6 +59,8 @@ Hazard parameters are loaded from `configs/hazard_defaults.json`. Select another
 ```bash
 export EVAC_HAZARD_CONFIG_PATH="configs/custom_hazard.json"
 ```
+
+Routing parameters default to `configs/routing_defaults.json` and can be replaced with `EVAC_ROUTING_CONFIG_PATH`.
 
 ## Run the API
 
@@ -127,6 +129,41 @@ Available sensor values are linearly normalized to `[0, 1]`, raised to configura
 Confidence is the product of sensor health, communication health, freshness, completeness, and validity factors. Effective hazard adds the strongest applicable uncertainty penalty to physical hazard and clamps the result to `[0, 1]`. Expired, very low-confidence, or entirely missing physical data is classified `UNKNOWN`, never `SAFE`.
 
 See `docs/hazard-model.md` for formulas and defaults and `docs/telemetry.md` for the complete payload contract.
+
+### Safest-exit routing endpoint
+
+`POST /api/routes/evaluate` accepts an origin, simplified node hazard snapshots, and optional occupancy, closure, prior block-state, and previous-route inputs. Missing hazard snapshots are conservatively treated as `UNKNOWN`.
+
+```json
+{
+  "origin": "room-a",
+  "node_hazards": [
+    {"node_id": "room-a", "physical_hazard": 0.0, "effective_hazard": 0.0, "confidence": 1.0, "hazard_level": "SAFE", "freshness_state": "FRESH"},
+    {"node_id": "corridor-west", "physical_hazard": 0.0, "effective_hazard": 0.0, "confidence": 1.0, "hazard_level": "SAFE", "freshness_state": "FRESH"},
+    {"node_id": "exit-west", "physical_hazard": 0.0, "effective_hazard": 0.0, "confidence": 1.0, "hazard_level": "SAFE", "freshness_state": "FRESH"}
+  ]
+}
+```
+
+The response contains `result` and `edge_hazard_block_states`. The result includes selected exit, node/edge path, complete edge-cost breakdowns, aggregate costs, blocked and unreachable items, route status, expanded nodes, explanation, and measured routing latency.
+
+```json
+{
+  "result": {
+    "origin": "room-a",
+    "selected_exit": "exit-west",
+    "path": ["room-a", "corridor-west", "exit-west"],
+    "traversed_edge_ids": ["c01", "c06"],
+    "total_cost": 13.0,
+    "total_distance": 13.0,
+    "status": "SAFE_ROUTE",
+    "routing_latency_ms": 0.2
+  },
+  "edge_hazard_block_states": {"c01": false, "c06": false}
+}
+```
+
+This abbreviated response omits other required response fields for readability. See `docs/routing.md` for the full algorithm and policy.
 
 ## Facility graph
 

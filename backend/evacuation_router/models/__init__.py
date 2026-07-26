@@ -8,6 +8,7 @@ from evacuation_router.models.facility import (
     NodeType,
 )
 from evacuation_router.models.hazard import HazardEvaluation, HazardLevel
+from evacuation_router.models.routing import RouteResult, RouteStatus, RoutingConfig
 from evacuation_router.models.telemetry import (
     CommunicationHealth,
     SensorHealth,
@@ -23,6 +24,9 @@ __all__ = [
     "HazardEvaluation",
     "HazardLevel",
     "NodeType",
+    "RouteResult",
+    "RouteStatus",
+    "RoutingConfig",
     "SensorHealth",
     "TelemetryPayload",
 ]

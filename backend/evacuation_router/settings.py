@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     api_prefix: str = ""
     facility_config_path: Path = Path("configs/sample_facility.json")
     hazard_config_path: Path = Path("configs/hazard_defaults.json")
+    routing_config_path: Path = Path("configs/routing_defaults.json")
 
     model_config = SettingsConfigDict(
         env_file=".env",
