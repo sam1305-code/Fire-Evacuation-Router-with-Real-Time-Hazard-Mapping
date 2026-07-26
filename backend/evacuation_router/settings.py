@@ -1,6 +1,7 @@
 """Typed application configuration loaded from environment variables."""
 
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -16,6 +17,7 @@ class Settings(BaseSettings):
     application_version: str = "0.1.0"
     operating_mode: str = "simulation"
     api_prefix: str = ""
+    facility_config_path: Path = Path("configs/sample_facility.json")
 
     model_config = SettingsConfigDict(
         env_file=".env",

@@ -14,6 +14,7 @@ def test_settings_defaults(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> N
         "EVAC_APPLICATION_VERSION",
         "EVAC_OPERATING_MODE",
         "EVAC_API_PREFIX",
+        "EVAC_FACILITY_CONFIG_PATH",
     ):
         monkeypatch.delenv(variable_name, raising=False)
     monkeypatch.chdir(tmp_path)
@@ -24,3 +25,4 @@ def test_settings_defaults(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> N
     assert settings.application_version == "0.1.0"
     assert settings.operating_mode == "simulation"
     assert settings.api_prefix == ""
+    assert settings.facility_config_path == Path("configs/sample_facility.json")

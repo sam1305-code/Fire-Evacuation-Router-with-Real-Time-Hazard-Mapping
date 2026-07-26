@@ -1,0 +1,128 @@
+{
+  "id": "honeywell-demo-floor",
+  "name": "Honeywell Demonstration Floor",
+  "version": "1.0.0",
+  "nodes": [
+    {
+      "id": "room-a",
+      "name": "Conference Room A",
+      "node_type": "ROOM",
+      "coordinates": {"x": 0.0, "y": 0.0, "floor": 1},
+      "initial_occupancy": 14,
+      "maximum_occupancy": 24
+    },
+    {
+      "id": "room-b",
+      "name": "Open Office West",
+      "node_type": "ROOM",
+      "coordinates": {"x": 0.0, "y": 6.0, "floor": 1},
+      "initial_occupancy": 8,
+      "maximum_occupancy": 40
+    },
+    {
+      "id": "room-c",
+      "name": "Training Room",
+      "node_type": "ROOM",
+      "coordinates": {"x": 0.0, "y": 12.0, "floor": 1},
+      "initial_occupancy": 0,
+      "maximum_occupancy": 30
+    },
+    {
+      "id": "corridor-west",
+      "name": "West Corridor",
+      "node_type": "CORRIDOR",
+      "coordinates": {"x": 4.0, "y": 6.0, "floor": 1},
+      "initial_occupancy": 0,
+      "maximum_occupancy": 18
+    },
+    {
+      "id": "junction-center",
+      "name": "Central Junction",
+      "node_type": "JUNCTION",
+      "coordinates": {"x": 8.0, "y": 6.0, "floor": 1},
+      "initial_occupancy": 0,
+      "maximum_occupancy": 20
+    },
+    {
+      "id": "corridor-north",
+      "name": "North Corridor",
+      "node_type": "CORRIDOR",
+      "coordinates": {"x": 8.0, "y": 12.0, "floor": 1},
+      "initial_occupancy": 0,
+      "maximum_occupancy": 16
+    },
+    {
+      "id": "stairwell-1",
+      "name": "North Stairwell",
+      "node_type": "STAIRWELL",
+      "coordinates": {"x": 12.0, "y": 12.0, "floor": 1},
+      "initial_occupancy": 0,
+      "maximum_occupancy": 12
+    },
+    {
+      "id": "room-d",
+      "name": "Open Office East",
+      "node_type": "ROOM",
+      "coordinates": {"x": 12.0, "y": 6.0, "floor": 1},
+      "initial_occupancy": 10,
+      "maximum_occupancy": 36
+    },
+    {
+      "id": "room-e",
+      "name": "Laboratory",
+      "node_type": "ROOM",
+      "coordinates": {"x": 12.0, "y": 0.0, "floor": 1},
+      "initial_occupancy": 4,
+      "maximum_occupancy": 16
+    },
+    {
+      "id": "junction-east",
+      "name": "East Junction",
+      "node_type": "JUNCTION",
+      "coordinates": {"x": 16.0, "y": 6.0, "floor": 1},
+      "initial_occupancy": 0,
+      "maximum_occupancy": 20
+    },
+    {
+      "id": "exit-west",
+      "name": "West Emergency Exit",
+      "node_type": "EXIT",
+      "coordinates": {"x": -4.0, "y": 6.0, "floor": 1},
+      "initial_occupancy": 0,
+      "maximum_occupancy": 20
+    },
+    {
+      "id": "exit-east",
+      "name": "East Emergency Exit",
+      "node_type": "EXIT",
+      "coordinates": {"x": 20.0, "y": 6.0, "floor": 1},
+      "initial_occupancy": 0,
+      "maximum_occupancy": 24
+    },
+    {
+      "id": "assembly-east",
+      "name": "East Assembly Point",
+      "node_type": "ASSEMBLY_POINT",
+      "coordinates": {"x": 26.0, "y": 6.0, "floor": 1},
+      "initial_occupancy": 0,
+      "maximum_occupancy": 100
+    }
+  ],
+  "edges": [
+    {"id": "c01", "source": "room-a", "target": "corridor-west", "distance_m": 5.0, "capacity": 10, "bidirectional": true, "explicitly_closed": false},
+    {"id": "c02", "source": "room-b", "target": "corridor-west", "distance_m": 4.0, "capacity": 14, "bidirectional": true, "explicitly_closed": false},
+    {"id": "c03", "source": "room-c", "target": "corridor-north", "distance_m": 5.5, "capacity": 8, "bidirectional": true, "explicitly_closed": false},
+    {"id": "c04", "source": "corridor-west", "target": "junction-center", "distance_m": 4.0, "capacity": 18, "bidirectional": true, "explicitly_closed": false},
+    {"id": "c05", "source": "corridor-north", "target": "junction-center", "distance_m": 6.0, "capacity": 12, "bidirectional": true, "explicitly_closed": false},
+    {"id": "c06", "source": "corridor-west", "target": "exit-west", "distance_m": 8.0, "capacity": 16, "bidirectional": true, "explicitly_closed": false},
+    {"id": "c07", "source": "junction-center", "target": "room-d", "distance_m": 4.5, "capacity": 12, "bidirectional": true, "explicitly_closed": false},
+    {"id": "c08", "source": "room-d", "target": "junction-east", "distance_m": 4.0, "capacity": 14, "bidirectional": true, "explicitly_closed": false},
+    {"id": "c09", "source": "room-e", "target": "junction-east", "distance_m": 7.0, "capacity": 7, "bidirectional": true, "explicitly_closed": false},
+    {"id": "c10", "source": "junction-center", "target": "junction-east", "distance_m": 8.0, "capacity": 20, "bidirectional": true, "explicitly_closed": false},
+    {"id": "c11", "source": "junction-east", "target": "exit-east", "distance_m": 4.0, "capacity": 20, "bidirectional": true, "explicitly_closed": false},
+    {"id": "c12", "source": "corridor-north", "target": "stairwell-1", "distance_m": 4.0, "capacity": 9, "bidirectional": true, "explicitly_closed": false},
+    {"id": "c13", "source": "stairwell-1", "target": "junction-east", "distance_m": 9.5, "capacity": 6, "bidirectional": false, "explicitly_closed": false},
+    {"id": "c14", "source": "exit-east", "target": "assembly-east", "distance_m": 6.0, "capacity": 24, "bidirectional": false, "explicitly_closed": false}
+  ],
+  "exits": ["exit-west", "exit-east"]
+}

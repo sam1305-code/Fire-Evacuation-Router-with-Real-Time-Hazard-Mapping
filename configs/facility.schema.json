@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/schemas/facility.schema.json",
+  "title": "Dynamic Fire Evacuation Router Facility",
+  "description": "Configuration schema for a typed facility graph prototype.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "name", "nodes", "edges", "exits"],
+  "properties": {
+    "id": {"$ref": "#/$defs/identifier"},
+    "name": {"$ref": "#/$defs/displayName"},
+    "version": {"type": "string", "minLength": 1, "maxLength": 50},
+    "nodes": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/node"}
+    },
+    "edges": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/edge"}
+    },
+    "exits": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/identifier"}
+    }
+  },
+  "$defs": {
+    "identifier": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+    },
+    "displayName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "coordinates": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y"],
+      "properties": {
+        "x": {"type": "number"},
+        "y": {"type": "number"},
+        "floor": {"type": ["integer", "null"]}
+      }
+    },
+    "node": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "node_type", "coordinates", "initial_occupancy", "maximum_occupancy"],
+      "properties": {
+        "id": {"$ref": "#/$defs/identifier"},
+        "name": {"$ref": "#/$defs/displayName"},
+        "node_type": {
+          "enum": ["ROOM", "CORRIDOR", "JUNCTION", "EXIT", "STAIRWELL", "ASSEMBLY_POINT"]
+        },
+        "coordinates": {"$ref": "#/$defs/coordinates"},
+        "initial_occupancy": {"type": "integer", "minimum": 0},
+        "maximum_occupancy": {"type": "integer", "minimum": 0}
+      }
+    },
+    "edge": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "source", "target", "distance_m", "capacity", "bidirectional", "explicitly_closed"],
+      "properties": {
+        "id": {"$ref": "#/$defs/identifier"},
+        "source": {"$ref": "#/$defs/identifier"},
+        "target": {"$ref": "#/$defs/identifier"},
+        "distance_m": {"type": "number", "exclusiveMinimum": 0},
+        "capacity": {"type": "integer", "minimum": 1},
+        "bidirectional": {"type": "boolean"},
+        "explicitly_closed": {"type": "boolean"}
+      }
+    }
+  }
+}
