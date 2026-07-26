@@ -1,106 +1,128 @@
 # Dynamic Fire Evacuation Router with Real-Time Hazard Mapping
 
-This project is a software-first engineering prototype intended to explore how an indoor facility could combine real-time sensor information with dynamic evacuation guidance. The repository currently provides a configurable facility graph, continuous sensor fusion, manual A* routing, authoritative process-local real-time state, deterministic multi-node simulation, a live engineering dashboard, and ESP32-compatible prototype sensor-node firmware.
+A configurable engineering prototype that turns simulated or ESP32-shaped telemetry
+into conservative hazard-aware evacuation routes and live facility snapshots.
 
-## Current status
+![Real dashboard displaying simulated telemetry](docs/dashboard-live.png)
 
-**Milestone 8 — ESP32-compatible sensor-node firmware: implemented and software-validated.**
+## Problem and solution
 
-The service loads facility, hazard, and routing configuration from JSON. It atomically accepts telemetry, evaluates hazards, recomputes stored routes with the manual A* implementation, records material route changes, refreshes stale data, and broadcasts complete snapshots. The simulator discovers the facility and drives these public APIs using seeded scenarios. The React/TypeScript dashboard renders authoritative state with a hand-built SVG. The PlatformIO firmware supplies deterministic mock and configurable real-sensor modes through the public HTTP telemetry contract. Firmware validation is limited to compilation, host tests, and mock payload integration; no physical hardware testing is claimed.
+Static evacuation signs cannot respond to changing smoke, flame, temperature,
+occupancy, or unavailable sensor data. This project explores an explainable software
+pipeline: validate each node packet, fuse available evidence with confidence
+penalties, recompute the safest reachable exit using manual A*, atomically commit a
+versioned snapshot, and stream it to an SVG dashboard.
 
-## Architecture overview
+Milestone 9 completes the prototype audit, deployment workflow, CI, security review,
+performance reporting, and reviewer documentation. It does not make this a certified
+or deployable life-safety system.
 
-The intended architecture maintains strict boundaries between:
+## Key features
 
-- validated facility configuration;
-- transport-independent domain models;
-- HTTP and WebSocket API adapters;
-- application state and services;
-- hazard calculation and routing cores;
-- deterministic simulation;
-- a browser-based SVG dashboard; and
-- ESP32 firmware.
+- Strict typed facility, telemetry, hazard, route, and immutable state models
+- Configurable nonlinear hazard scoring with conservative `UNKNOWN` handling
+- Manual A* across all exits with hazard, congestion, closure, and fallback analysis
+- Accepted-sequence ordering that preserves last-known-good state on invalid input
+- Latest-value WebSocket fan-out with bounded per-client memory
+- Seeded deterministic multi-node fire, failure, communication, and occupancy scenarios
+- Accessible React/TypeScript dashboard using native SVG and WebSockets
+- PlatformIO ESP32 prototype with deterministic mock and configurable real sensors
+- Non-root Docker images, same-origin REST/WebSocket proxy, Compose, and CI
 
-Facility, telemetry, hazard, routing, and snapshot data use immutable Pydantic models. Focused core modules own normalization, freshness, confidence, edge costs, hysteresis, and A*. One lifespan-owned state manager serializes mutations with an asynchronous lock; API and WebSocket adapters remain thin.
+## Architecture
 
-## Technology stack
+```mermaid
+flowchart LR
+  Nodes["Simulator or ESP32 node"] -->|"POST telemetry"| API["FastAPI"]
+  API --> State["Atomic state manager"]
+  State --> Hazard["Hazard and confidence"]
+  State --> Route["Manual A-star"]
+  State -->|"Versioned snapshot"| WS["WebSocket fan-out"]
+  WS --> UI["React and SVG dashboard"]
+```
 
-- Python 3.12
-- FastAPI, Pydantic, pydantic-settings, and Uvicorn
-- pytest and pytest-asyncio
-- Ruff and mypy
-- HTTPX for public simulator-to-backend transport
-- React, strict TypeScript, Vite, native WebSockets, and SVG
-- Vitest and Testing Library
-- PlatformIO, Arduino C++17, and ESP32
+The state manager owns one asynchronous lock around validation, hazard evaluation,
+route recomputation, and commit. WebSocket broadcast happens after a complete
+snapshot exists. State is process-local, so deployments must use one Uvicorn worker.
+See [architecture](docs/architecture.md).
 
-## macOS setup
+## Hazard scoring and A*
 
-Install Python 3.12, then create and activate an isolated environment from the repository root:
+Sensor values are normalized, exponentiated, weighted, and reinforced by bounded
+pair terms. Confidence accounts for health, communication, freshness, completeness,
+and validity. Uncertainty applies a conservative penalty; missing data is never
+treated as proof of safety.
+
+The production router implements A* manually and does not use NetworkX. It evaluates
+all reachable exits by configured total cost rather than geometric proximity. The
+heuristic remains admissible for base travel cost and falls back to zero when a
+stronger guarantee is unavailable. See [hazard model](docs/hazard-model.md) and
+[routing](docs/routing.md).
+
+## Technology
+
+Python 3.12, FastAPI, Pydantic, Uvicorn, pytest, Ruff, mypy, HTTPX, React,
+TypeScript, Vite, native WebSockets and SVG, Vitest, Nginx, Docker Compose,
+PlatformIO, Arduino C++17, and ESP32.
+
+## Quick start with Docker Compose
+
+```bash
+docker compose up --build
+```
+
+Open `http://127.0.0.1:8080`. The API remains available on port 8000. Stop with:
+
+```bash
+docker compose down
+```
+
+Run the optional continuous simulator profile with:
+
+```bash
+docker compose --profile simulator up --build
+```
+
+The backend image runs one non-root, non-reloading Uvicorn worker. Nginx serves the
+production dashboard, supports SPA navigation, proxies REST/WebSocket traffic, and
+uses immutable caching only for hashed assets.
+
+## Local development
 
 ```bash
 python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
-make install
+make setup
+make dev-backend
 ```
 
-The application has safe development defaults and does not require a `.env` file. To customize settings, copy `.env.example` to `.env` and edit the documented non-secret values.
+In another terminal run `make dev-frontend`, then open
+`http://127.0.0.1:5173`. `make help` lists standardized workflows. Defaults work
+without `.env`; every supported override is documented in `.env.example`.
 
-The default facility is `configs/sample_facility.json`. To load a custom file, set a repository-relative or absolute path before starting the API:
+## Simulator
 
 ```bash
-export EVAC_FACILITY_CONFIG_PATH="configs/my_facility.json"
-make run
+python -m simulator.cli list
+python -m simulator.cli run normal --seed 42
+python -m simulator.cli run smouldering --seed 42
 ```
 
-Startup fails with a clear configuration error if the file is missing, malformed, structurally invalid, or semantically invalid.
+Scenarios cover normal operation, smouldering, flashover, corridor fire, occupancy
+congestion, sensor failure, communication loss, blocked exits, and total failure.
+Equal configuration, seed, and tick inputs produce equal telemetry. See
+[simulator documentation](docs/simulator.md).
 
-Hazard parameters are loaded from `configs/hazard_defaults.json`. Select another validated configuration with:
+## Dashboard
 
-```bash
-export EVAC_HAZARD_CONFIG_PATH="configs/custom_hazard.json"
-```
+The dashboard shows connectivity, operating mode, facilities and floors, node
+telemetry, hazard/freshness, occupancy, edge direction/blocking, authoritative
+routes, warnings, and route-change history. It retains its last snapshot during
+disconnection and ignores stale WebSocket versions. It does not calculate routes.
+See [dashboard documentation](docs/dashboard.md).
 
-Routing parameters default to `configs/routing_defaults.json` and can be replaced with `EVAC_ROUTING_CONFIG_PATH`.
-
-## Run the API
-
-With the virtual environment active:
-
-```bash
-make run
-```
-
-The API is available at `http://127.0.0.1:8000` by default.
-
-## Run the dashboard
-
-Install frontend dependencies once:
-
-```bash
-make frontend-install
-```
-
-Keep `make run` active, then start Vite in another terminal:
-
-```bash
-make frontend-dev
-```
-
-Open `http://127.0.0.1:5173`. The dashboard shows live connection and system mode,
-facility floors and topology, hazard/freshness states, stored routes and edge costs,
-node telemetry, warnings, route history, and simulator activity. `VITE_BACKEND_URL`
-may specify a different backend origin; an empty value uses Vite's local API and
-WebSocket proxy.
-
-See `docs/dashboard.md` for architecture and `docs/demo.md` for a concise interview
-demonstration.
-
-## Build the firmware
-
-Install PlatformIO in the active Python environment, then build the checked-in mock
-configuration and run portable host tests:
+## Firmware
 
 ```bash
 python -m pip install platformio
@@ -108,223 +130,87 @@ make firmware-build
 make firmware-test
 ```
 
-Mock mode needs no ESP32, sensor, or credentials. Its deterministic profiles cover
-safe readings, rising smoke, rising temperature, flame appearance, sensor failure,
-and recovery. For a real-sensor prototype, copy
-`firmware/include/config.example.h` to the ignored
-`firmware/include/config.local.h`, review wiring and voltage levels, enter local
-network settings, and set `FIRMWARE_MOCK_MODE` to `0`.
+Mock mode requires no credentials or hardware. Real mode uses an ignored local copy
+of `firmware/include/config.example.h`. Reference components are an ESP32 development
+board, DHT22, MQ-2-style analogue module, digital flame input, LED, and optional
+disabled-by-default buzzer. They are demonstration components. No upload, sensor,
+radio, NTP, indicator, or physical fire testing is claimed. See
+[firmware](docs/firmware.md) and [hardware BOM](docs/hardware-bom.md).
 
-The reference hardware is an ESP32 development board with optional DHT22, MQ-2,
-digital flame input, LED, and disabled-by-default buzzer. These are demonstration
-components, not certified fire detectors. See `docs/firmware.md` for the complete
-architecture and setup and `docs/hardware-bom.md` for the prototype bill of
-materials. The final size audit reduced the release build from 87.4% to 71.3% flash
-usage without changing the telemetry contract or runtime behavior; the audit and
-remaining contributors are documented in `docs/firmware.md`.
-
-### Dashboard screenshots
-
-The verified desktop dashboard screenshot is stored at `docs/dashboard-live.png`.
-
-## Run the simulator
-
-With the API running in one terminal, use another activated terminal:
-
-```bash
-python -m simulator.cli list
-python -m simulator.cli run smouldering --seed 42
-```
-
-Runs are continuous until interrupted unless `--ticks` is supplied. Tick timing can
-be configured with `--tick-rate` and `--speed` (`1`, `2`, `5`, or `10`). Separate
-commands support `pause`, `resume`, and `reset`. See `docs/simulator.md` for scenario
-definitions, determinism boundaries, and the complete CLI.
-
-### Health endpoint
-
-Request:
-
-```bash
-curl http://127.0.0.1:8000/health
-```
-
-Response:
-
-```json
-{
-  "status": "healthy",
-  "application": "Dynamic Fire Evacuation Router",
-  "version": "0.1.0",
-  "mode": "simulation"
-}
-```
-
-### Facility endpoint
-
-```bash
-curl http://127.0.0.1:8000/api/facility
-```
-
-The response contains the validated `id`, `name`, optional `version`, ordered `nodes`, ordered `edges`, and ordered `exits` from the active facility configuration.
-
-### Hazard evaluation endpoint
-
-`POST /api/hazard/evaluate` evaluates one payload without storing it:
-
-```bash
-curl -X POST http://127.0.0.1:8000/api/hazard/evaluate \
-  -H 'Content-Type: application/json' \
-  -d '{
-    "node_id": "room-a",
-    "sequence_number": 1,
-    "device_uptime_ms": 1000,
-    "observed_at": "2026-07-26T12:00:00+05:30",
-    "temperature_c": 25.0,
-    "smoke_ppm": 5.0,
-    "flame_intensity": 0.0,
-    "occupancy": 10,
-    "sensor_health": "HEALTHY",
-    "communication_health": "ONLINE"
-  }'
-```
-
-Telemetry fields include node identity, sequence and uptime counters, a timezone-aware observation time, optional temperature/smoke/flame readings, occupancy, sensor health, and communication health. The endpoint validates node existence and occupancy against the loaded facility.
-
-## Hazard scoring overview
-
-Available sensor values are linearly normalized to `[0, 1]`, raised to configurable nonlinear exponents, and multiplied by primary weights that sum to one. Pairwise signal products add limited combined-signal reinforcement. This creates a continuous physical hazard rather than a binary threshold decision.
-
-Confidence is the product of sensor health, communication health, freshness, completeness, and validity factors. Effective hazard adds the strongest applicable uncertainty penalty to physical hazard and clamps the result to `[0, 1]`. Expired, very low-confidence, or entirely missing physical data is classified `UNKNOWN`, never `SAFE`.
-
-See `docs/hazard-model.md` for formulas and defaults and `docs/telemetry.md` for the complete payload contract.
-
-### Safest-exit routing endpoint
-
-`POST /api/routes/evaluate` accepts an origin, simplified node hazard snapshots, and optional occupancy, closure, prior block-state, and previous-route inputs. Missing hazard snapshots are conservatively treated as `UNKNOWN`.
-
-```json
-{
-  "origin": "room-a",
-  "node_hazards": [
-    {"node_id": "room-a", "physical_hazard": 0.0, "effective_hazard": 0.0, "confidence": 1.0, "hazard_level": "SAFE", "freshness_state": "FRESH"},
-    {"node_id": "corridor-west", "physical_hazard": 0.0, "effective_hazard": 0.0, "confidence": 1.0, "hazard_level": "SAFE", "freshness_state": "FRESH"},
-    {"node_id": "exit-west", "physical_hazard": 0.0, "effective_hazard": 0.0, "confidence": 1.0, "hazard_level": "SAFE", "freshness_state": "FRESH"}
-  ]
-}
-```
-
-The response contains `result` and `edge_hazard_block_states`. The result includes selected exit, node/edge path, complete edge-cost breakdowns, aggregate costs, blocked and unreachable items, route status, expanded nodes, explanation, and measured routing latency.
-
-```json
-{
-  "result": {
-    "origin": "room-a",
-    "selected_exit": "exit-west",
-    "path": ["room-a", "corridor-west", "exit-west"],
-    "traversed_edge_ids": ["c01", "c06"],
-    "total_cost": 13.0,
-    "total_distance": 13.0,
-    "status": "SAFE_ROUTE",
-    "routing_latency_ms": 0.2
-  },
-  "edge_hazard_block_states": {"c01": false, "c06": false}
-}
-```
-
-This abbreviated response omits other required response fields for readability. See `docs/routing.md` for the full algorithm and policy.
-
-### Real-time state endpoints
-
-- `POST /api/telemetry` validates and atomically accepts a node reading.
-- `GET /api/state` returns the latest complete snapshot.
-- `GET /api/routes/{origin}` returns a stored route for a tracked origin.
-- `POST /api/reset` resets runtime state for development and demonstrations.
-- `WS /ws/dashboard` sends the initial and subsequent complete snapshots.
-
-System-mode precedence is `NO_SAFE_ROUTE`, `EMERGENCY`, `DEGRADED`, then
-`NORMAL`. Route history is bounded and records only material route changes. See
-`docs/realtime-state.md`, `docs/websockets.md`, and `docs/api.md`.
-
-## Facility graph
-
-Nodes represent rooms, corridors, junctions, exits, stairwells, and assembly points. Each node has metre-based visualization coordinates and initial and maximum occupancy. Edges represent corridors with physical distance in metres, positive person capacity, traversal direction, and explicit closure state.
-
-- `bidirectional: true` allows traversal in both directions.
-- `bidirectional: false` allows traversal only from `source` to `target`.
-- `explicitly_closed: true` retains the corridor in configuration but excludes it from open-edge connectivity validation and open-only adjacency.
-- `exits` identifies nodes that must exist and have `node_type: "EXIT"`.
-
-See `docs/facility-configuration.md` for the complete schema, validation policy, and customization guide. The machine-readable schema is `configs/facility.schema.json`.
-
-## Quality checks
-
-Run tests:
-
-```bash
-make test
-```
-
-Run linting, formatting, and type checking individually:
-
-```bash
-make lint
-make format
-make typecheck
-```
-
-Run all non-mutating verification checks:
+## Testing and coverage
 
 ```bash
 make verify
-```
-
-Frontend and combined checks:
-
-```bash
-make frontend-lint
-make frontend-typecheck
-make frontend-test
-make frontend-build
 make verify-all
+make coverage
+make firmware-build firmware-test
 ```
 
-Firmware checks are intentionally separate so ordinary backend/frontend validation
-does not require PlatformIO:
+CI independently verifies Python, frontend, firmware, and container workflows. The
+coverage report focuses on backend and simulator logic; hardware/framework adapters,
+browser rendering engines, and generated code are boundary-tested rather than forced
+to 100% line coverage.
 
-```bash
-make firmware-build
-make firmware-test
-```
+## Performance
 
-`make format` applies formatting. `make verify` checks formatting without changing files, then runs linting, type checking, and tests.
+Development measurements, methodology, median/p95/maximum latency, bundle size, and
+firmware size are recorded in [performance.md](docs/performance.md). Current firmware
+uses 934,253 bytes of flash (71.3%) and 47,508 bytes of RAM allocation (14.5%). A
+focused serializer change saved 211,164 flash and 4,392 RAM bytes. These are not
+hard-real-time or production guarantees.
 
 ## Repository structure
 
 ```text
-.
-├── backend/evacuation_router/  # FastAPI package and architecture boundaries
-│   ├── api/                    # HTTP and WebSocket adapters
-│   ├── core/                   # Facility and hazard domain calculations
-│   ├── models/                 # Typed domain and API models
-│   └── services/               # Application orchestration
-├── configs/                    # Facility and hazard configuration
-├── frontend/                   # React/TypeScript/Vite dashboard
-├── docs/                       # Architecture and demonstration guides
-├── firmware/                   # PlatformIO ESP32 sensor-node firmware
-├── scripts/                    # Future project scripts
-├── simulator/                  # Deterministic public-API sensor simulator
-└── tests/
-    ├── benchmarks/             # Future performance benchmarks
-    ├── integration/            # API integration tests
-    └── unit/                   # Unit tests
+backend/      FastAPI adapters, services, models, state, hazard, and manual A*
+configs/      Validated facility, hazard, and routing configuration
+frontend/     React, TypeScript, Vite, SVG dashboard, and tests
+simulator/    Seeded public-API node simulator
+firmware/     PlatformIO ESP32 and native-test project
+docker/       Backend/frontend images and Nginx configuration
+scripts/      Deployment smoke checks
+tests/        Python unit, integration, and routing benchmark tests
+docs/         Architecture, API, security, operation, and interview material
 ```
 
-## Safety and validation disclaimer
+## API summary
 
-This repository is an engineering prototype, not a certified life-safety system. It must not be used as the sole basis for evacuation decisions or deployed without professional fire-safety engineering, independent validation, regulatory review, and appropriate certification.
+`GET /health`, `GET /api/facility`, `POST /api/hazard/evaluate`,
+`POST /api/routes/evaluate`, `POST /api/telemetry`, `GET /api/state`,
+`GET /api/routes/{origin}`, `POST /api/reset`, and `WS /ws/dashboard`.
+OpenAPI is at `/docs`; ordering, errors, versions, and examples are in
+[the API reference](docs/api.md).
 
-No physical hardware testing is claimed. Firmware validation is limited to the
-software build, native tests, and mock-generated HTTP payload checks explicitly
-reported by the project; ESP32 upload, sensors, Wi-Fi, NTP, indicators, and real
-fire behavior have not been physically verified.
+## Security and limitations
+
+The prototype has strict validation, bounded retries/queues, optional reset disable,
+a declared-body limit, non-root containers, and no permissive CORS. It does not have
+device authentication, authorization, anti-replay signatures, persistent state,
+rate limiting, WebSocket origin enforcement, managed credentials, or production TLS
+configuration. See [security review](docs/security.md).
+
+## Future improvements
+
+Meaningful work beyond this milestone includes authenticated device provisioning,
+durable transactional state, shared multi-instance broadcast, ingress rate/body
+limits, origin enforcement, measured hardware calibration, independent safety review,
+and an ESP-NOW gateway only after radio coexistence testing. These are not implemented.
+
+## Interview and demo material
+
+- [Demo script](docs/demo-script.md)
+- [Recording guide](docs/demo-recording.md)
+- [Resume and interview guide](docs/resume-and-interview.md)
+- [Attribution](docs/attribution.md)
+
+## Safety disclaimer
+
+This repository is an engineering prototype, not a certified life-safety system. It
+must not be the sole basis for evacuation decisions or be deployed without
+professional fire-safety engineering, independent validation, regulatory review,
+certified equipment, security engineering, and physical hardware testing.
+
+## License
+
+Released under the [MIT License](LICENSE). Third-party components retain their own
+licenses; see [attribution](docs/attribution.md).

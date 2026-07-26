@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     maximum_route_history_entries: Annotated[int, Field(gt=0)] = 100
     freshness_refresh_interval_seconds: Annotated[float, Field(gt=0.0)] = 1.0
     enable_background_freshness_refresh: bool = True
+    enable_reset_endpoint: bool = True
+    maximum_request_body_bytes: Annotated[int, Field(gt=0)] = 65_536
 
     model_config = SettingsConfigDict(
         env_file=".env",

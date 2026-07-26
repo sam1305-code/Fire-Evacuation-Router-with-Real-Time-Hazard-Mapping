@@ -1,0 +1,50 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: docker/backend.Dockerfile
+    environment:
+      EVAC_FACILITY_CONFIG_PATH: ${EVAC_FACILITY_CONFIG_PATH:-configs/sample_facility.json}
+      EVAC_HAZARD_CONFIG_PATH: ${EVAC_HAZARD_CONFIG_PATH:-configs/hazard_defaults.json}
+      EVAC_ROUTING_CONFIG_PATH: ${EVAC_ROUTING_CONFIG_PATH:-configs/routing_defaults.json}
+      EVAC_ENABLE_RESET_ENDPOINT: ${EVAC_ENABLE_RESET_ENDPOINT:-true}
+      EVAC_MAXIMUM_REQUEST_BODY_BYTES: ${EVAC_MAXIMUM_REQUEST_BODY_BYTES:-65536}
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/frontend.Dockerfile
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${FRONTEND_PORT:-8080}:8080"
+    restart: unless-stopped
+
+  simulator:
+    build:
+      context: .
+      dockerfile: docker/backend.Dockerfile
+    profiles: ["simulator"]
+    depends_on:
+      backend:
+        condition: service_healthy
+    command:
+      - python
+      - -m
+      - simulator.cli
+      - run
+      - ${SIMULATOR_SCENARIO:-smouldering}
+      - --backend-url
+      - http://backend:8000
+      - --seed
+      - ${SIMULATOR_SEED:-42}
+      - --tick-rate
+      - ${SIMULATOR_TICK_RATE:-1}
+      - --speed
+      - ${SIMULATOR_SPEED:-1}
+    restart: "no"
+

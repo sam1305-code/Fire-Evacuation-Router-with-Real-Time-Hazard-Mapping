@@ -1,10 +1,11 @@
 """FastAPI application assembly and lifecycle-owned runtime services."""
 
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, status
+from fastapi.responses import JSONResponse, Response
 
 from evacuation_router.api.facility import router as facility_router
 from evacuation_router.api.hazard import router as hazard_router
@@ -73,6 +74,29 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.state.facility_graph = facility_graph
     application.state.hazard_config = hazard_config
     application.state.routing_config = routing_config
+
+    @application.middleware("http")
+    async def reject_oversized_declared_body(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        """Reject declared HTTP bodies larger than the configured prototype limit."""
+
+        content_length = request.headers.get("content-length")
+        if content_length is not None:
+            try:
+                declared_size = int(content_length)
+            except ValueError:
+                return JSONResponse(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    content={"detail": "invalid Content-Length header"},
+                )
+            if declared_size > application_settings.maximum_request_body_bytes:
+                return JSONResponse(
+                    status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+                    content={"detail": "request body exceeds configured limit"},
+                )
+        return await call_next(request)
+
     application.include_router(
         health_router,
         prefix=application_settings.api_prefix,

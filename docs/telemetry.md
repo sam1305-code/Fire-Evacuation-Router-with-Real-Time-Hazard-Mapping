@@ -21,7 +21,9 @@ Unknown fields and unsafe coercions are rejected. `NaN`, positive infinity, and 
 
 `observed_at` is device-reported and is never the only freshness source. Evaluation also receives a server receipt time. Core freshness uses the older age implied by those two sources. Small configurable future clock skew is tolerated; larger future timestamps are rejected.
 
-The isolated API uses server receipt and evaluation time at request handling. Future persistent ingestion will retain server receipt time; it is not implemented in Milestone 3.
+The isolated hazard API uses server receipt and evaluation time at request handling.
+The real-time ingestion API retains accepted server receipt time and last-known-good
+state in the process-local state manager described in `realtime-state.md`.
 
 ## Sequence and last-known-good behavior
 

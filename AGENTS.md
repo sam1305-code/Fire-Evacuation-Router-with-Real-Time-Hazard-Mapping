@@ -101,6 +101,17 @@ npm --prefix frontend run build
 Run backend and frontend verification together with `make verify-all`. Existing
 backend-only commands intentionally do not require Node.js.
 
+### Coverage, deployment, and smoke testing
+
+```bash
+make coverage
+docker compose up --build
+python scripts/smoke_test.py --frontend-url http://127.0.0.1:8080
+docker compose down
+```
+
+Containerized authoritative state is process-local; keep the backend at one worker.
+
 ### Firmware
 
 ```bash

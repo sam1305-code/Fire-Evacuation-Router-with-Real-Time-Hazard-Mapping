@@ -22,6 +22,8 @@ def test_settings_defaults(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> N
         "EVAC_MAXIMUM_ROUTE_HISTORY_ENTRIES",
         "EVAC_FRESHNESS_REFRESH_INTERVAL_SECONDS",
         "EVAC_ENABLE_BACKGROUND_FRESHNESS_REFRESH",
+        "EVAC_ENABLE_RESET_ENDPOINT",
+        "EVAC_MAXIMUM_REQUEST_BODY_BYTES",
     ):
         monkeypatch.delenv(variable_name, raising=False)
     monkeypatch.chdir(tmp_path)
@@ -40,3 +42,5 @@ def test_settings_defaults(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> N
     assert settings.maximum_route_history_entries == 100
     assert settings.freshness_refresh_interval_seconds == 1.0
     assert settings.enable_background_freshness_refresh is True
+    assert settings.enable_reset_endpoint is True
+    assert settings.maximum_request_body_bytes == 65_536

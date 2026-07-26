@@ -39,7 +39,8 @@ Supported node types are:
 - `STAIRWELL`
 - `ASSEMBLY_POINT`
 
-Coordinates define a shared, metre-based plotting space for each floor. They support later visualization and A* heuristic work; no route search is implemented in Milestone 2.
+Coordinates define a shared, metre-based plotting space for each floor. The dashboard
+uses them for SVG layout and the routing engine uses them for its admissible heuristic.
 
 ## Edge fields
 
@@ -61,7 +62,9 @@ Corridor capacity is a prototype graph parameter measured in people. It does not
 
 ## Occupancy semantics
 
-`initial_occupancy` is the starting number of people associated with a node. It must not exceed `maximum_occupancy`. Milestone 2 does not update occupancy dynamically. Runtime telemetry and congestion behavior remain planned.
+`initial_occupancy` is the starting number of people associated with a node. It must
+not exceed `maximum_occupancy`. Accepted runtime telemetry updates occupancy and the
+routing engine applies the configured congestion cost.
 
 An occupied non-assembly node must be able to reach at least one configured exit using open edges and their defined traversal directions. Missing connectivity therefore fails startup instead of allowing an unsafe empty or partial graph.
 

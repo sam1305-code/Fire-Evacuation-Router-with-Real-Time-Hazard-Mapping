@@ -73,3 +73,24 @@ def test_dashboard_receives_initial_and_updated_snapshot() -> None:
             )["telemetry_state"]["last_accepted_sequence_number"]
             == 1
         )
+
+
+def test_reset_can_be_disabled_and_declared_body_size_is_bounded() -> None:
+    app = create_app(
+        Settings(
+            enable_background_freshness_refresh=False,
+            enable_reset_endpoint=False,
+            maximum_request_body_bytes=32,
+        )
+    )
+    with TestClient(app) as client:
+        reset = client.post("/api/reset")
+        assert reset.status_code == 403
+        assert reset.json()["detail"]["code"] == "reset_disabled"
+
+        oversized = client.post(
+            "/api/telemetry",
+            content=b"x" * 33,
+            headers={"content-type": "application/json"},
+        )
+        assert oversized.status_code == 413

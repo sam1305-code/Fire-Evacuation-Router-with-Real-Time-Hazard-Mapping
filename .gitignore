@@ -16,6 +16,7 @@ htmlcov/
 frontend/node_modules/
 frontend/dist/
 frontend/coverage/
+*.tsbuildinfo
 firmware/.pio/
 firmware/include/config.local.h
 .platformio/

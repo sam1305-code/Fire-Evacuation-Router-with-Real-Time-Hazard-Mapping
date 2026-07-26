@@ -64,6 +64,15 @@ async def get_stored_route(origin: str, request: Request) -> RouteResult:
 async def reset_state(request: Request) -> SystemSnapshot:
     """Reset development/demo runtime state to facility initial conditions."""
 
+    if not request.app.state.settings.enable_reset_endpoint:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": "reset_disabled",
+                "message": "reset endpoint is disabled in this deployment",
+            },
+        )
+
     manager: RealtimeStateManager = request.app.state.state_manager
     websocket_manager: WebSocketManager = request.app.state.websocket_manager
     snapshot = await manager.reset()
