@@ -2,7 +2,9 @@
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Annotated
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -20,6 +22,11 @@ class Settings(BaseSettings):
     facility_config_path: Path = Path("configs/sample_facility.json")
     hazard_config_path: Path = Path("configs/hazard_defaults.json")
     routing_config_path: Path = Path("configs/routing_defaults.json")
+    auto_track_occupied_nodes: bool = True
+    default_route_origins: str = ""
+    maximum_route_history_entries: Annotated[int, Field(gt=0)] = 100
+    freshness_refresh_interval_seconds: Annotated[float, Field(gt=0.0)] = 1.0
+    enable_background_freshness_refresh: bool = True
 
     model_config = SettingsConfigDict(
         env_file=".env",

@@ -1,14 +1,22 @@
-"""FastAPI application assembly."""
+"""FastAPI application assembly and lifecycle-owned runtime services."""
+
+import asyncio
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
 from evacuation_router.api.facility import router as facility_router
 from evacuation_router.api.hazard import router as hazard_router
 from evacuation_router.api.health import router as health_router
+from evacuation_router.api.realtime import router as realtime_router
 from evacuation_router.api.routes import router as routes_router
+from evacuation_router.core.state_store import RealtimeStateManager
 from evacuation_router.services.facility_loader import load_facility
 from evacuation_router.services.hazard_config_loader import load_hazard_config
+from evacuation_router.services.realtime_routing_service import run_freshness_refresh
 from evacuation_router.services.routing_config_loader import load_routing_config
+from evacuation_router.services.websocket_manager import WebSocketManager
 from evacuation_router.settings import Settings, get_settings
 
 
@@ -19,9 +27,47 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     facility_graph = load_facility(application_settings.facility_config_path)
     hazard_config = load_hazard_config(application_settings.hazard_config_path)
     routing_config = load_routing_config(application_settings.routing_config_path)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        websocket_manager = WebSocketManager()
+        state_manager = RealtimeStateManager(
+            graph=facility_graph,
+            hazard_config=hazard_config,
+            routing_config=routing_config,
+            auto_track_occupied_nodes=application_settings.auto_track_occupied_nodes,
+            default_route_origins=tuple(
+                value.strip()
+                for value in application_settings.default_route_origins.split(",")
+                if value.strip()
+            ),
+            maximum_route_history_entries=(
+                application_settings.maximum_route_history_entries
+            ),
+        )
+        app.state.state_manager = state_manager
+        app.state.websocket_manager = websocket_manager
+        refresh_task: asyncio.Task[None] | None = None
+        if application_settings.enable_background_freshness_refresh:
+            refresh_task = asyncio.create_task(
+                run_freshness_refresh(
+                    state_manager,
+                    websocket_manager,
+                    application_settings.freshness_refresh_interval_seconds,
+                )
+            )
+        try:
+            yield
+        finally:
+            if refresh_task is not None:
+                refresh_task.cancel()
+                await asyncio.gather(refresh_task, return_exceptions=True)
+            await websocket_manager.close()
+
     application = FastAPI(
         title=application_settings.application_name,
         version=application_settings.application_version,
+        lifespan=lifespan,
     )
     application.state.settings = application_settings
     application.state.facility_graph = facility_graph
@@ -43,6 +89,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         routes_router,
         prefix=application_settings.api_prefix,
     )
+    application.include_router(realtime_router, prefix=application_settings.api_prefix)
     return application
 
 

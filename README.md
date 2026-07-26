@@ -1,12 +1,12 @@
 # Dynamic Fire Evacuation Router with Real-Time Hazard Mapping
 
-This project is a software-first engineering prototype intended to explore how an indoor facility could combine real-time sensor information with dynamic evacuation guidance. The repository currently provides a configurable facility graph, continuous sensor fusion, and stateless safest-exit routing.
+This project is a software-first engineering prototype intended to explore how an indoor facility could combine real-time sensor information with dynamic evacuation guidance. The repository currently provides a configurable facility graph, continuous sensor fusion, manual A* routing, and authoritative process-local real-time state.
 
 ## Current status
 
-**Milestone 4 — Dynamic safest-exit routing with custom A*: implemented.**
+**Milestone 5 — Real-time state and WebSocket distribution: implemented.**
 
-The service loads facility, hazard, and routing configuration from JSON. It can evaluate telemetry and calculate the lowest total risk-adjusted route across all exits using a manual A* implementation. Global telemetry state, WebSockets, sensor simulation, the SVG dashboard, firmware behavior, ESP-NOW communication, and hardware integration remain planned and are not implemented.
+The service loads facility, hazard, and routing configuration from JSON. It atomically accepts telemetry, evaluates hazards, recomputes stored routes with the manual A* implementation, records material route changes, refreshes stale data, and broadcasts complete snapshots. Sensor simulation, the SVG dashboard, firmware behavior, ESP-NOW communication, and hardware integration remain planned and are not implemented.
 
 ## Architecture overview
 
@@ -21,7 +21,7 @@ The intended architecture maintains strict boundaries between:
 - a browser-based SVG dashboard; and
 - ESP32 firmware.
 
-Facility, telemetry, hazard, and routing data use immutable Pydantic models. Focused core modules own normalization, freshness, confidence, edge costs, hysteresis, and A*. API endpoints remain thin stateless adapters and do not persist telemetry or routes.
+Facility, telemetry, hazard, routing, and snapshot data use immutable Pydantic models. Focused core modules own normalization, freshness, confidence, edge costs, hysteresis, and A*. One lifespan-owned state manager serializes mutations with an asynchronous lock; API and WebSocket adapters remain thin.
 
 ## Technology stack
 
@@ -164,6 +164,18 @@ The response contains `result` and `edge_hazard_block_states`. The result includ
 ```
 
 This abbreviated response omits other required response fields for readability. See `docs/routing.md` for the full algorithm and policy.
+
+### Real-time state endpoints
+
+- `POST /api/telemetry` validates and atomically accepts a node reading.
+- `GET /api/state` returns the latest complete snapshot.
+- `GET /api/routes/{origin}` returns a stored route for a tracked origin.
+- `POST /api/reset` resets runtime state for development and demonstrations.
+- `WS /ws/dashboard` sends the initial and subsequent complete snapshots.
+
+System-mode precedence is `NO_SAFE_ROUTE`, `EMERGENCY`, `DEGRADED`, then
+`NORMAL`. Route history is bounded and records only material route changes. See
+`docs/realtime-state.md`, `docs/websockets.md`, and `docs/api.md`.
 
 ## Facility graph
 

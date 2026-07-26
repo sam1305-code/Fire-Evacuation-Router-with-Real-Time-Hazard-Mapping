@@ -17,6 +17,11 @@ def test_settings_defaults(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> N
         "EVAC_FACILITY_CONFIG_PATH",
         "EVAC_HAZARD_CONFIG_PATH",
         "EVAC_ROUTING_CONFIG_PATH",
+        "EVAC_AUTO_TRACK_OCCUPIED_NODES",
+        "EVAC_DEFAULT_ROUTE_ORIGINS",
+        "EVAC_MAXIMUM_ROUTE_HISTORY_ENTRIES",
+        "EVAC_FRESHNESS_REFRESH_INTERVAL_SECONDS",
+        "EVAC_ENABLE_BACKGROUND_FRESHNESS_REFRESH",
     ):
         monkeypatch.delenv(variable_name, raising=False)
     monkeypatch.chdir(tmp_path)
@@ -30,3 +35,8 @@ def test_settings_defaults(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> N
     assert settings.facility_config_path == Path("configs/sample_facility.json")
     assert settings.hazard_config_path == Path("configs/hazard_defaults.json")
     assert settings.routing_config_path == Path("configs/routing_defaults.json")
+    assert settings.auto_track_occupied_nodes is True
+    assert settings.default_route_origins == ""
+    assert settings.maximum_route_history_entries == 100
+    assert settings.freshness_refresh_interval_seconds == 1.0
+    assert settings.enable_background_freshness_refresh is True
